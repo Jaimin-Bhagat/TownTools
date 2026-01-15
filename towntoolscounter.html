@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Town Calculator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .box {
+            width: 100%;
+            max-width: 420px;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            text-align: center;
+            box-sizing: border-box;
+        }
+        select, input, button {
+            width: 100%;
+            margin: 10px 0;
+            padding: 10px;
+        }
+        button {
+            cursor: pointer;
+        }
+        .result {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+        .tool-display {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 5px 0;
+        }
+        .tool-image {
+            width: 40px;
+            height: 40px;
+            object-fit: contain;
+            display: inline-block;
+            flex-shrink: 0;
+            background-color: transparent;
+        }
+        .tool-image[src=""],
+        .tool-image:not([src]) {
+            display: none;
+        }
+        .tools-container {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+            margin: 10px 0;
+        }
+        .tools-list {
+            flex: 1;
+            text-align: left;
+        }
+        .building-image {
+            width: 120px;
+            height: 120px;
+            object-fit: contain;
+            display: block;
+            flex-shrink: 0;
+        }
+        
+        /* Mobile responsive styles */
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .box {
+                padding: 20px;
+            }
+            .tools-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            .building-image {
+                width: 100px;
+                height: 100px;
+                margin-top: 10px;
+            }
+            .tool-image {
+                width: 35px;
+                height: 35px;
+            }
+            select, input, button {
+                padding: 12px;
+                font-size: 16px; /* Prevents zoom on iOS */
+            }
+        }
+        
+        @media (max-width: 400px) {
+            .box {
+                padding: 15px;
+            }
+            .building-image {
+                width: 80px;
+                height: 80px;
+            }
+            .tool-image {
+                width: 30px;
+                height: 30px;
+            }
+        }
+        .tools-header {
+            margin-bottom: 10px;
+        }
+        .courtesy {
+            margin-top: 20px;
+            font-size: 13px;
+            color: #333;
+            font-weight: bold;
+            font-style: italic;
+            letter-spacing: 0.5px;
+            font-family: 'Georgia', 'Times New Roman', serif;
+        }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h2>Town Tools Calculator</h2>
+
+    <label>Choose service building</label>
+    <select id="building">
+        <option value="0">BnB</option>
+        <option value="1">Spa</option>
+        <option value="2">Cinema</option>
+        <option value="3">Diner</option>
+        <option value="4">Beach Cafe</option>
+        <option value="5">Grocery</option>
+        <option value="6">Gift Shop</option>
+    </select>
+
+    <label>Current level</label>
+    <input type="number" id="current" min="1">
+
+    <label>Target level</label>
+    <input type="number" id="target" min="1">
+
+    <button onclick="calculate()">Calculate</button>
+
+    <div class="result" id="output"></div>
+
+    <div class="courtesy">Courtesy: Jbvibezzz <span style="color: #e74c3c;">❤️</span></div>
+</div>
+
+<script>
+    const buildingNames = [
+        "BnB",
+        "Spa",
+        "Cinema",
+        "Diner",
+        "Beach Cafe",
+        "Grocery",
+        "Gift Shop"
+    ];
+
+    const tools = [
+        "Bricks, Drills, Paint Buckets",
+        "Bricks, Stone Blocks, Tar Buckets",
+        "Hammers, Nails, Panels",
+        "Paint Buckets, Planks, Screws",
+        "Hammers, Drills, Tar Buckets",
+        "Bolts, Duct Tape, Stone Blocks",
+        "Hammers, Stone Blocks, Tar Buckets"
+    ];
+
+    // Using image proxy to bypass CORS issues
+    const imageProxy = "https://images.weserv.nl/?url=";
+
+    // Building image URLs from Hay Day Wiki
+    const buildingBaseUrls = {
+        "BnB": "https://static.wikia.nocookie.net/hayday/images/8/88/Bed%5Fand%5FBreakfast.png/revision/latest?cb=20240219113856",
+        "Spa": "https://static.wikia.nocookie.net/hayday/images/e/eb/Spa.png/revision/latest?cb=20240219114322",
+        "Cinema": "https://static.wikia.nocookie.net/hayday/images/3/39/Cinema.png/revision/latest?cb=20240219113957",
+        "Diner": "https://static.wikia.nocookie.net/hayday/images/1/19/Diner.png/revision/latest?cb=20240219114114",
+        "Beach Cafe": "https://static.wikia.nocookie.net/hayday/images/b/bf/Beach%5FCaf%C3%A9.png/revision/latest?cb=20240219113615",
+        "Grocery": "https://static.wikia.nocookie.net/hayday/images/7/7e/Grocery%5FStore.png/revision/latest?cb=20250926034449",
+        "Gift Shop": "https://static.wikia.nocookie.net/hayday/images/5/5b/Gift%5FShop.png/revision/latest?cb=20150713204537"
+    };
+
+    const buildingImages = {};
+    for (const [key, url] of Object.entries(buildingBaseUrls)) {
+        buildingImages[key] = imageProxy + encodeURIComponent(url);
+    }
+
+    function getBuildingImageUrl(buildingName) {
+        return buildingImages[buildingName] || "";
+    }
+
+    // Mapping tool names to Hay Day Wiki image URLs
+    const baseUrls = {
+        "Bricks": "https://static.wikia.nocookie.net/hayday/images/5/58/Brick.png/revision/latest?cb=20191028131743",
+        "Drills": "https://static.wikia.nocookie.net/hayday/images/d/d4/Hand%5FDrill.png/revision/latest?cb=20191028131624",
+        "Paint Buckets": "https://static.wikia.nocookie.net/hayday/images/9/92/Paint%5FBucket.png/revision/latest?cb=20191028131619",
+        "Stone Blocks": "https://static.wikia.nocookie.net/hayday/images/3/37/Stone%5FBlock.png/revision/latest?cb=20191028131613",
+        "Tar Buckets": "https://static.wikia.nocookie.net/hayday/images/f/f8/Tar%5FBucket.png/revision/latest?cb=20191028131606",
+        "Hammers": "https://static.wikia.nocookie.net/hayday/images/8/81/Hammer.png/revision/latest?cb=20191028131656",
+        "Nails": "https://static.wikia.nocookie.net/hayday/images/4/40/Nail.png/revision/latest?cb=20191028130907",
+        "Panels": "https://static.wikia.nocookie.net/hayday/images/0/02/Wood%5FPanel.png/revision/latest?cb=20191028131042",
+        "Planks": "https://static.wikia.nocookie.net/hayday/images/0/0d/Plank.png/revision/latest?cb=20191028130900",
+        "Screws": "https://static.wikia.nocookie.net/hayday/images/5/59/Screw.png/revision/latest?cb=20191028130937",
+        "Bolts": "https://static.wikia.nocookie.net/hayday/images/8/8e/Bolt.png/revision/latest?cb=20180211180351",
+        "Duct Tape": "https://static.wikia.nocookie.net/hayday/images/4/4e/Duct%5FTape.png/revision/latest?cb=20191028130855"
+    };
+    
+    const toolImages = {};
+    for (const [key, url] of Object.entries(baseUrls)) {
+        toolImages[key] = imageProxy + encodeURIComponent(url);
+    }
+
+    function getToolImageUrl(toolName) {
+        return toolImages[toolName] || "";
+    }
+
+    function createToolDisplay(toolName) {
+        const imageUrl = getToolImageUrl(toolName);
+        
+        return `
+            <div class="tool-display">
+                <img src="${imageUrl}" alt="${toolName}" class="tool-image" title="${toolName}" 
+                     onerror="this.style.opacity='0.3'; this.title='Image failed to load';">
+                <span>${toolName}</span>
+            </div>
+        `;
+    }
+
+    function calculate() {
+        const buildingIndex = document.getElementById("building").value;
+        const current = parseInt(document.getElementById("current").value);
+        const target = parseInt(document.getElementById("target").value);
+
+        if (isNaN(current) || isNaN(target) || target <= current) {
+            document.getElementById("output").innerText =
+                "Enter valid levels (target must be higher).";
+            return;
+        }
+
+        if (current < 1 || target > 38) {
+            document.getElementById("output").innerText =
+                "You must be kidding me? Try again!";
+            return;
+        }
+
+        let sum = 0;
+        for (let lvl = current; lvl < target; lvl++) {
+            sum += lvl;
+        }
+
+        const totalTools = sum * 3;
+        const days = Math.round(totalTools / 89);
+
+        // Get building name and image
+        const buildingName = buildingNames[buildingIndex];
+        const buildingImageUrl = getBuildingImageUrl(buildingName);
+
+        // Parse tool names from the tools array
+        const toolNames = tools[buildingIndex].split(", ");
+        
+        // Create tool displays with images and counts
+        let toolsHTML = '<div class="tools-list">';
+        toolNames.forEach(toolName => {
+            const trimmedName = toolName.trim();
+            const imageUrl = getToolImageUrl(trimmedName);
+            toolsHTML += `
+                <div class="tool-display">
+                    <img src="${imageUrl}" alt="${trimmedName}" class="tool-image" title="${trimmedName}" 
+                         onerror="this.style.opacity='0.3'; this.title='Image failed to load';">
+                    <span>${trimmedName} = ${sum}</span>
+                </div>
+            `;
+        });
+        toolsHTML += '</div>';
+
+        document.getElementById("output").innerHTML = `
+            <div class="tools-header">
+                <div style="margin-bottom: 10px;">Tools needed (x3 each): ${buildingName}</div>
+            </div>
+            <div class="tools-container">
+                ${toolsHTML}
+                <img src="${buildingImageUrl}" alt="${buildingName}" class="building-image" title="${buildingName}"
+                     onerror="this.style.opacity='0.3'; this.title='Image failed to load';">
+            </div>
+            <div style="margin-top: 15px;">
+                Total tools required: ${totalTools}<br>
+                Estimated days (89/day): ${days}
+            </div>
+        `;
+    }
+</script>
+
+</body>
+</html>
